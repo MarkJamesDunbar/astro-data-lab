@@ -1,181 +1,144 @@
 # Astro Data Lab
 
-Plain Python functions for training your own models on TESS light curves. The lab
-handles the plumbing: what exists, downloading, caching and bounded disk use. You
-write the parts that matter, in ordinary pandas and PyTorch: the labels, the
-preprocessing, the model and the training loop.
+Download TESS light curves, turn them into model input from a recipe, pretrain a
+foundation model on them, and finetune it to find transits. Every run is defined by one
+small YAML file and started with one command.
 
-Start with [`notebooks/getting_started.ipynb`](notebooks/getting_started.ipynb).
-It runs every step on real data in about a minute.
+What the data can and cannot support is in [docs/DATA.md](docs/DATA.md). Why the code
+looks the way it does is in [docs/adr/](docs/adr/).
 
-To build a transit detector, follow [`notebooks/transit_detector.ipynb`](notebooks/transit_detector.ipynb):
-it checks which curves really contain a transit, builds the labels, runs a BLS baseline,
-and trains a transformer with the same functions the unattended runner uses:
+## The commands
 
 ```sh
-python -m astro_data_lab.lab labels                                   # once: which curves show a transit -> labels/verified.csv
-python -m astro_data_lab.experiment experiments/transformer_supervised.toml --output /data/astro-data-lab/runs/transformer-supervised
-python -m astro_data_lab.experiment experiments/pretrain.toml               --output /data/astro-data-lab/runs/pretrain
-python -m astro_data_lab.experiment experiments/transformer_finetune.toml   --output /data/astro-data-lab/runs/transformer-finetune
+uv sync                                                   # once: install
+
+uv run lab index                                          # list every light curve MAST holds (sectors 1-32)
+uv run lab download sectors_01_32_catalogued_stars_unlabelled     # download the curves a selection names
+uv run lab labels                                         # check every catalogued signal against every curve
+uv run lab audit                                          # write evidence reports to docs/evidence/
+
+uv run lab run pretrain_masked_autoencoder_on_flux_with_stellar_variability
+uv run lab run finetune_transit_classifier_from_pretrained_encoder
+uv run lab evaluate finetune_transit_classifier_from_pretrained_encoder --split test
+
+uv run lab recipes                                        # list every recipe by name
 ```
 
-Each run logs to MLflow and writes `results.json`, `best.pt` and per-epoch validation scores.
-
-## The steps
-
-```python
-from astro_data_lab.sync import sync
-from astro_data_lab.tables import load_curves, load_tois, load_confirmed_planets
-from astro_data_lab.lightcurves import read_lightcurve
-from astro_data_lab.dataset import LightCurveDataset, pad_collate
-from astro_data_lab.metrics import report, roc_auc, recall_at_fpr
-from astro_data_lab.labels import transit_check, label_curves          # does this curve really show a transit?
-from astro_data_lab.preprocessing import model_input, curve_summary     # detrend, bin, normalise
-from astro_data_lab.baselines import bls_search                         # the classical baseline to beat
-from astro_data_lab.experiment import select_tables, build_model, train_epoch, evaluate
-```
-
-Imports name the module that defines each function. For example,
-`astro_data_lab.tables` is `src/astro_data_lab/tables.py`: it reads database
-metadata, while `lightcurves.py` downloads and reads the actual light-curve arrays.
-
-| step | function | input | output |
-|---|---|---|---|
-| 1. sync | `sync()` | — | catalogues and light-curve manifest updated in PostgreSQL |
-| 2. tables | `load_curves()` | — | DataFrame, one row per light curve: `data_uri, tic_id, sector, size_bytes, split` |
-| | `load_tois()` | — | DataFrame, one row per TESS Object of Interest: `toi, tic_id, disposition, epoch_btjd, period_days, duration_hours, depth_ppm` |
-| | `load_confirmed_planets()` | — | DataFrame: `planet_name, tic_id, hostname, system_planet_count` |
-| **you** | labels | the tables above | DataFrame with `data_uri`, `label` (int) and `split` |
-| 3. read | `read_lightcurve(data_uri)` | a `data_uri` | `LightCurve`: `time, flux, flux_err, sap_flux, quality, tic_id, sector` as raw numpy arrays |
-| **you** | `transform(lightcurve)` | a `LightCurve` | tensor or array, shape `(readings,)` or `(channels, readings)` |
-| 4. batch | `LightCurveDataset(table, transform)` | labelled table, your transform | PyTorch Dataset: `(transform(lightcurve), label)` |
-| | `pad_collate` | list of examples | batch `(x, mask, y)`: `x (batch, channels, longest)`, `mask` True where real |
-| **you** | model, training loop | batches | a trained `nn.Module` |
-| 5. score | `report(y_true, y_pred, class_names)` | labels and predictions | balanced accuracy, 95% interval, confusion matrix (print it) |
-
-A full training setup is a normal PyTorch DataLoader:
-
-```python
-loader = DataLoader(LightCurveDataset(table, transform), batch_size=32, shuffle=True,
-                    num_workers=8, collate_fn=pad_collate)
-for x, mask, y in loader:
-    ...
-```
-
-## What each piece does, and doesn't
-
-- **The data.** TESS SPOC light curves at 2-minute cadence: one star observed for one
-  ~27-day sector, about 18,000 readings. `sync` has indexed sectors 1–28: 547,402 curves of
-  251,324 stars.
-- **`split`** is fixed per star from a hash of its TIC ID: 80% train, 10% validation and
-  10% test. Every sector of a star gets the same split, so models are always tested on
-  stars they never trained on.
-- **`read_lightcurve`** returns exactly what is in the file. NaNs and readings with quality
-  flags set are kept; clean them in your `transform`.
-- **`epoch_btjd`** in `load_tois()` is on the same time scale as `LightCurve.time`
-  (BTJD = BJD − 2457000), so you can work out whether a transit falls inside a curve.
-- **Caching.** The first read downloads the file, from MAST's public S3 copy with the MAST
-  API as fallback; later reads take about 1 ms. Each cached curve takes about 0.4 MB. When the cache passes
-  `LIGHTCURVE_CACHE_GIB`, the least recently used curves are deleted automatically. A
-  deleted curve is downloaded again if needed, so there is nothing to clean up.
-- **Big runs.** Downloads happen inside DataLoader workers, so `num_workers=8–16` downloads
-  in parallel while the GPU trains. One pass over any number of curves works with any
-  cache size. Repeat passes over more curves than fit in the cache download them again,
-  so size the cache to your working set.
-- **Bad data.** A curve that cannot be downloaded or read raises `LightCurveUnavailable`;
-  a curve your `transform` rejects with `ValueError` (e.g. negative flux from a failed
-  background subtraction, ~1 in 5,000) is treated the same way. `LightCurveDataset` skips
-  both (counting them in `dataset.skipped`) and `pad_collate` drops them, so training
-  never stops for one bad file. Any other exception in your `transform` is *not* hidden.
-- **Labels.** A TOI describes a *star*; a training example is one *sector*. On real data
-  only ~40% of planet-TOI curves contain a transit the SPOC pipeline itself could detect in
-  that sector (long period, transit in the downlink gap, or too shallow for 27 days).
-  `labels.transit_check` propagates the ephemeris into the sector and measures the dip,
-  and `label_curves` labels a curve positive only if the transit is really there (SNR >= 7.1,
-  measured dip >= 3 sigma). Known eclipsing binaries are kept out of the negative class.
-  Uncatalogued stars are still only *weak* negatives.
-- **Scoring.** Balanced accuracy is the mean of per-class recall. Always guessing one
-  class scores 1 / number of classes, whatever the class mix. Compare models on it, and
-  trust a difference only when the 95% intervals don't heavily overlap.
-
-## Setup
-
-1. Python 3.13 and [uv](https://docs.astral.sh/uv/); then `uv sync`.
-2. `cp .env.example .env` and fill it in: PostgreSQL connection, a password file, and
-   data folders.
-3. From the repository root, `uv run --env-file .env python -m astro_data_lab.lab sync --max-sectors 30` creates the tables and indexes
-   sectors (metadata only). Rerun it now and then; finished sectors are skipped.
-4. Optional: an MLflow server (`MLFLOW_TRACKING_URI`) to log your runs.
-
-The run script is `src/astro_data_lab/lab.py`, called as a Python module rather than
-an installed command. For cache size, run
-`uv run --env-file .env python -m astro_data_lab.lab cache`.
-
-### Weekly updates
-
-The installed user systemd timers run catalogue sync on Sundays at 03:00 and
-manifest sync on Mondays at 03:00 (system local time):
+Change any setting for one run without editing a file:
 
 ```sh
-uv run --env-file .env python -m astro_data_lab.lab sync --only catalogues
-uv run --env-file .env python -m astro_data_lab.lab sync --only manifest --max-sectors 2 --refresh-one
+uv run lab run pretrain_masked_autoencoder_on_flux_with_stellar_variability \
+    name=shorter-trial training.epochs=1 pretraining_objective.mask_ratio=0.5
 ```
 
-Catalogue sync refreshes TOIs, confirmed planets and the TESS eclipsing-binary catalogue. Manifest sync indexes up to
-two new sectors and refreshes the oldest previously indexed sector to pick up
-new or changed products. These jobs download metadata, not light-curve payloads.
-The installed units live in `~/.config/systemd/user/`; they are not installed by
-`uv sync`. Check schedules with `systemctl --user list-timers 'astro-*'` and logs
-with `journalctl --user -u astro-catalogues.service -u astro-mast.service`.
-
-Check the installed jobs without starting them:
-
-```sh
-uv run python -m astro_data_lab.lab status
-```
-
-This prints whether each timer is enabled and active, the next scheduled run,
-and the last service completion/result. Idle services are normal between runs.
-It exits with status 1 for disabled/missing schedules, failed runs, missing run
-history, or a systemd query error; 0 means the timers are ready and each service
-is running or last completed successfully. It does not check database contents
-or guarantee that upstream data is current. No database settings are needed.
-
-### Cache size and speed
-
-The shared cache lives under `ASTRO_DATA_DIR/lightcurves` and is capped at
-`LIGHTCURVE_CACHE_GIB` (400 on this machine's 880 GiB volume; the 330 GiB free-space
-floor still applies). A first pass over new curves is download-bound at ~10 curves/s;
-cached passes run at ~1000 curves/s, so the cache is what makes repeated epochs cheap.
-Increasing it does not speed up a cold first pass.
+Data lives under `ASTRO_DATA_DIR` (default `/data/astro-data-lab/store`). Every run is
+recorded by the MLflow server at `MLFLOW_TRACKING_URI` (default `http://127.0.0.1:5000`);
+a run stops at the start if the server cannot be reached.
 
 ## Layout
 
+Recipes (YAML) sit in a folder beside the code that reads them.
+
 ```
 src/astro_data_lab/
-├── sync/            step 1: catalogues.py (NASA TOIs, confirmed planets, TESS eclipsing binaries), manifest.py
-├── tables.py        step 2: load_curves, load_tois, load_confirmed_planets, load_eclipsing_binaries, split_of
-├── lightcurves.py   step 3: read_lightcurve, LightCurve, the download cache
-├── labels.py        transit_check (is the catalogued transit really in this sector?), label_curves
-├── preprocessing.py clean, detrend, bin_to_grid, model_input, curve_summary
-├── dataset.py       step 4: LightCurveDataset, pad_collate (NaN -> mask), map_curves
-├── baselines.py     bls_search
-├── metrics.py       report, roc_auc, average_precision, recall_at_fpr
-├── models/          simple_cnn.py, transformer.py (encoder, classifier head, masked reconstruction)
-├── experiment.py    select_tables, build_model, train_epoch, evaluate, run_experiment
-├── lab.py           sync, labels, cache, status
-├── database.py      PostgreSQL connection; applies schema.sql automatically
-└── schema.sql       catalogue, eclipsing-binary and manifest tables
-experiments/*.toml               settings for the runs above
-notebooks/getting_started.ipynb  the data plumbing, one step at a time
-notebooks/transit_detector.ipynb data analysis -> labels -> baseline -> model
+  command_line_interface.py              the `lab` commands
+  recipe_settings_and_loading.py         every setting that exists; loads the recipes
+
+  data/
+    light_curve_download_and_storage.py  list, download and read curves (one Parquet file each)
+    catalogue_signal_labels.py           catalogues -> every signal measured in every curve
+    curve_selection_and_labelling.py     recipe -> which curves, their labels, curves per epoch
+    curve_selection_recipes/               which sectors and stars; what counts as a positive
+    preprocessing_steps_and_batching.py  preprocessing steps; curves -> batches
+    input_representation_recipes/          ordered preprocessing steps = what the model sees
+    data_evidence_reports.py             `lab audit`
+
+  models/
+    model_assembly_from_recipes.py       every component by name; recipe -> model
+    architecture_recipes/                  one frontend + one backbone
+    frontends/                           model input -> tokens
+    backbones/                           tokens -> encoded tokens
+    pretraining_objectives/              encoder -> pretraining loss
+    finetuning_heads/                    encoder -> classifier
+
+  training/
+    training_loop_and_run_records.py     `lab run`: the loop, checkpoints, MLflow
+    evaluation_metrics_and_baselines.py  `lab evaluate`: metrics with intervals, linear probe, BLS
+    experiment_recipes/                    one file = one run
+
+tests/     docs/adr/     docs/evidence/     docs/DATA.md     docs/GLOSSARY.md
 ```
 
-The earlier framework (models, round-based trainer, foundation model, working paper)
-is preserved in git history at commit `f864848`.
+## One experiment, one file
 
-## Developing the lab
+```yaml
+# training/experiment_recipes/finetune_transit_classifier_from_pretrained_encoder.yaml
+start_from: pretrain_masked_autoencoder_on_flux_with_stellar_variability
+curve_selection: sectors_01_32_transit_labels                       # data/curve_selection_recipes/
+input_representation: flux_with_stellar_variability_10min_bins      # data/input_representation_recipes/
+architecture: transformer_256_wide_12_deep_with_160_minute_patches  # models/architecture_recipes/
 
-To change the lab itself (add a catalogue, a transform, a model, an experiment setting,
-a `lab` subcommand, ...), see [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md): the
-mental model, conventions, one how-to recipe per module, and how to check a change.
+finetuning_head:
+  name: attention_pooling_classifier
+
+training:
+  epochs: 4
+  learning_rate: 5.0e-5
+
+evaluation:
+  false_positive_rates: [0.01, 0.05]
+```
+
+An experiment names one recipe from each of the three other folders, sets either a
+`pretraining_objective` or a `finetuning_head`, and holds its own training and evaluation
+settings. A setting that does not exist is an error, so a typo never silently does nothing.
+
+## Where to change what
+
+| To | Do this |
+|---|---|
+| Train on different curves or change what counts as a positive | Add a file to `data/curve_selection_recipes/` |
+| Change what the model sees | Add a file to `data/input_representation_recipes/` listing the steps in order |
+| Add a preprocessing step | Write a function in `preprocessing_steps_and_batching.py`, add it to `STEPS` |
+| Change the model's size | Add a file to `models/architecture_recipes/` |
+| Add a frontend, backbone, pretraining objective or finetuning head | Write one file in its folder under `models/`, add one line to `model_assembly_from_recipes.py` |
+| Define a new run | Add a file to `training/experiment_recipes/` |
+| Add a measurement of the data | Write a function in `data_evidence_reports.py`, add it to `REPORTS` |
+
+Each `models/` folder has an `__init__.py` that states the interface a component must have.
+
+## What a run leaves behind
+
+`ASTRO_DATA_DIR/runs/<name>/` holds `run.yaml` (every setting, the git commit, hashes of
+the curve index and the label table), `metrics.jsonl`, `last.pt` (to resume with
+`--resume`) and `best.pt`. The same settings, metrics and best checkpoint are in MLflow.
+The test split is read only by `lab evaluate --split test`.
+
+## Three curves worth opening
+
+All are in sector 1 and saved under `tests/reference_light_curves/`.
+
+| Curve | Why |
+|---|---|
+| TIC 25155310, TOI-114.01, a known planet | Eight transits 3.29 days apart, each 6,200 to 7,500 ppm deep. Label 1. |
+| TIC 30037565, TOI-1209.01, a candidate | One 356 ppm transit in the sector, too shallow for this curve's noise. Left out. |
+| TIC 8196173, in no catalogue | A "negative" with a 1,224 ppm single-bin dip beside a gap. Label 0. |
+
+```python
+from astro_data_lab.data.light_curve_download_and_storage import read_curve
+from astro_data_lab.data.preprocessing_steps_and_batching import build_preprocessing
+from astro_data_lab.recipe_settings_and_loading import load_input_representation
+
+curve = read_curve(sector=1, tic_id=25155310)
+preprocess = build_preprocessing(load_input_representation("flux_detrended_10min_bins"))
+model_input = preprocess(curve)      # 4096 numbers, NaN where there is no data
+```
+
+## Tests
+
+```sh
+uv run python -m unittest discover tests
+```
+
+No network, GPU, MLflow or downloaded data is needed. The first version of this project
+is at the git tag `archive-2026-11-28`.

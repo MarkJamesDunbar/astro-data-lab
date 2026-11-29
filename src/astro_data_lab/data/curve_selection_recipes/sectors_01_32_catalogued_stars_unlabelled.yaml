@@ -1,0 +1,6 @@
+# Every curve of every star that appears in a catalogue (TOI list, confirmed planets,
+# TESS eclipsing binaries): about 19,600 curves. `lab labels` needs these on disk to
+# check each catalogued signal against each curve.
+sectors: [1, 32]
+stars: catalogued
+task: none

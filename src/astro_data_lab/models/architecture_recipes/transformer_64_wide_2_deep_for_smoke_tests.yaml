@@ -1,0 +1,10 @@
+# Trains in seconds and learns little. Only for checking that everything runs.
+width: 64
+frontend:
+  name: patch_embedding
+  bins_per_token: 16
+backbone:
+  name: transformer
+  depth: 2
+  heads: 4
+  dropout: 0.1

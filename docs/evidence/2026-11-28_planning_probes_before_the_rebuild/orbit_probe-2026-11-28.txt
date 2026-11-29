@@ -1,0 +1,53 @@
+probe run UTC: 2026-11-28 23:55
+
+=== A. how long is one sector of usable data? (seeded sample of cached curves) ===
+curves sampled: 400 | sectors represented: 28 (1 to 28)
+  span_days: p5 21.77, p25 23.54, p50 24.86, p75 25.70, p95 27.41 (n 400)
+  observed_days: p5 16.86, p25 19.92, p50 21.27, p75 23.76, p95 25.42 (n 400)
+  largest_gap_days: p5 0.93, p25 1.29, p50 1.98, p75 3.31, p95 5.93 (n 400)
+  cadence_minutes: p5 2.00, p25 2.00, p50 2.00, p75 2.00, p95 2.00 (n 400)
+  cadences: p5 15678.00, p25 17909.00, p50 18757.00, p75 19337.00, p95 20119.00 (n 400)
+
+=== B. periods, durations and depths of known signals on stars we have curves for ===
+planet-like TOIs (PC, CP, KP) on manifest stars: 1715 signals, 1475 stars
+  period_days: p5 1.00, p25 3.17, p50 5.99, p75 14.65, p95 104.67 (n 1657)
+  duration_hours: p5 0.95, p25 1.88, p50 2.79, p75 4.14, p95 7.64 (n 1715)
+  depth_ppm: p5 211.80, p25 587.49, p50 1306.42, p75 5916.56, p95 18252.53 (n 1715)
+  one-sector window used below: 24.9 days (median usable span from A)
+    period <= 8.3 d (3 or more transits fit in one sector): 985 of 1715 (57.4%)
+    period <= 12.4 d (2 or more transits fit): 1179 of 1715 (68.7%)
+    period between 12.4 and 24.9 d (1 or 2 transits): 249 of 1715 (14.5%)
+    period > 24.9 d (0 or 1 transit): 229 of 1715 (13.4%)
+    no period recorded (single transit): 58 of 1715 (3.4%)
+  signals with a period: 1657
+    duration < 1.00 h: 106 of 1715 (6.2%)
+    duration < 2.00 h: 474 of 1715 (27.6%)
+    duration < 2.67 h: 799 of 1715 (46.6%)
+    duration < 4.00 h: 1254 of 1715 (73.1%)
+eclipsing binaries on manifest stars: 4577 signals; period_days: p5 0.31, p25 0.82, p50 2.21, p75 4.87, p95 15.70 (n 4575)
+    period <= 12.4 d: 91.9%
+
+=== C. how many sectors do we hold per star? (longer baselines by joining sectors) ===
+stars: 277458 | sector-curves: 627380
+  stars by sectors held: 1: 169550, 2: 56312, 3: 16975, 4: 8270, 5: 4309, 6: 3646, 7+: 18396
+    2 or more: 107908 stars (38.9%)
+    3 or more: 51596 stars (18.6%)
+    6 or more: 22042 stars (7.9%)
+    12 or more: 10590 stars (3.8%)
+  stars by longest run of consecutive sectors: 1: 193259, 2: 51581, 3: 11319, 4: 3952, 5: 2649, 6: 3463, 7+: 11235
+    2 or more: 84199 stars (30.3%)
+    3 or more: 32618 stars (11.8%)
+    6 or more: 14698 stars (5.3%)
+    12 or more: 4436 stars (1.6%)
+  stars with a planet-like TOI: 1475; sectors held: p5 1.00, p25 1.00, p50 2.00, p75 4.00, p95 13.00 (n 1475)
+    with 2 or more consecutive sectors: 730 (49.5%)
+  curves per sector: min 15889, median 19983, max 19999
+  sector 1 and 32 counts (to compare with MAST file lists): {1: 15889, 32: 19992}
+
+=== D. transits actually seen per curve (label snapshot, planet-like TOIs only) ===
+curves of a planet-like TOI that were checked: 4742 | stars: 1345
+  all checked curves: 0 transits: 705 (14.9%), 1 transits: 892 (18.8%), 2 transits: 848 (17.9%), 3 transits: 280 (5.9%), 4 or more transits: 2017 (42.5%)
+  label 1 (verified positive): 1 transits: 324 (17.8%), 2 transits: 355 (19.5%), 3 transits: 122 (6.7%), 4 or more transits: 1017 (55.9%)
+  label 1 period_days: p5 1.02, p25 3.18, p50 5.54, p75 12.18, p95 56.45 (n 1798)
+  label 1 curves with 2 or more transits seen: 1494 curves on 755 stars
+  label 1 curves with 3 or more transits seen: 1139 curves on 601 stars

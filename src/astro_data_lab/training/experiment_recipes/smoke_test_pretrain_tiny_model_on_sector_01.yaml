@@ -1,0 +1,21 @@
+# A two-minute check that the whole path runs: files, batches, model, MLflow.
+# Needs only sector 1 on disk and no labels. It is not meant to learn anything.
+#
+#   lab run smoke_test_pretrain_tiny_model_on_sector_01
+curve_selection: sector_01_all_curves_unlabelled
+input_representation: flux_with_stellar_variability_10min_bins
+architecture: transformer_64_wide_2_deep_for_smoke_tests
+
+pretraining_objective:
+  name: masked_autoencoder
+  mask_ratio: 0.75
+  mask_span: 3
+  decoder_width: 64
+  decoder_depth: 1
+
+training:
+  epochs: 1
+  batch_size: 64
+  workers: 10
+  learning_rate: 2.0e-4
+  warmup_steps: 20

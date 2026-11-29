@@ -1,0 +1,10 @@
+# The working size: about 9.6 million parameters. Trains on a 6 GB GPU at batch 64.
+width: 256                 # size of each token vector
+frontend:
+  name: patch_embedding
+  bins_per_token: 16       # 16 x 10-minute bins = 160 minutes per token, 256 tokens per curve
+backbone:
+  name: transformer
+  depth: 12
+  heads: 8
+  dropout: 0.1

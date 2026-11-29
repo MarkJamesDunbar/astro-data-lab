@@ -1,0 +1,28 @@
+# Foundation stage: hide 75% of each curve and rebuild it, on every curve on disk.
+#
+#   lab run pretrain_masked_autoencoder_on_flux_with_stellar_variability
+curve_selection: sectors_01_32_all_curves_unlabelled                  # data/curve_selection_recipes/
+input_representation: flux_with_stellar_variability_10min_bins        # data/input_representation_recipes/
+architecture: transformer_256_wide_12_deep_with_160_minute_patches    # models/architecture_recipes/
+
+pretraining_objective:
+  name: masked_autoencoder
+  mask_ratio: 0.75         # share of each curve that is hidden
+  mask_span: 3             # hidden in runs of 3 tokens (8 hours)
+  decoder_width: 128
+  decoder_depth: 2
+
+training:
+  epochs: 3
+  batch_size: 64
+  workers: 10
+  learning_rate: 2.0e-4
+  weight_decay: 0.05
+  warmup_steps: 300
+  seed: 0
+
+# Scored each epoch by skill (1 - loss / loss of the trivial prediction) on held-out
+# curves, and by a linear model on the frozen encoder's features for the task below.
+evaluation:
+  linear_probe_on: sectors_01_32_transit_labels
+  bootstrap_resamples: 1000

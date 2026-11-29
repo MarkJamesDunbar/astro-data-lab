@@ -1,0 +1,53 @@
+{
+  "25155310": {
+    "file": "tess2018206045859-s0001-0000000025155310-0120-s_lc.fits",
+    "label_2026_11_05": 1,
+    "noise_ppm_2h": 256.0045648132655,
+    "n_valid": 18278,
+    "span_days": 27.880683607256515,
+    "toi": {
+      "toi": "114.01",
+      "disposition": "KP",
+      "period_days": 3.2887898,
+      "duration_hours": 3.4367717,
+      "depth_ppm": 7005.7247902,
+      "epoch_btjd": 1327.5199580001645
+    },
+    "check": {
+      "n_transits_in_window": 8.0,
+      "n_transits_observed": 8.0,
+      "snr": 99.11568830541952,
+      "measured_depth_ppm": 6513.971237958009,
+      "measured_snr": 119.51826110243653
+    }
+  },
+  "30037565": {
+    "file": "tess2018206045859-s0001-0000000030037565-0120-s_lc.fits",
+    "label_2026_11_05": -1,
+    "noise_ppm_2h": 118.59549477272378,
+    "n_valid": 18278,
+    "span_days": 27.88056847145549,
+    "toi": {
+      "toi": "1209.01",
+      "disposition": "PC",
+      "period_days": 40.7199388,
+      "duration_hours": 4.2436925,
+      "depth_ppm": 355.619391,
+      "epoch_btjd": 1337.088330999948
+    },
+    "check": {
+      "n_transits_in_window": 1.0,
+      "n_transits_observed": 1.0,
+      "snr": 4.68058383589217,
+      "measured_depth_ppm": 244.85126414806868,
+      "measured_snr": 2.9860151283133582
+    }
+  },
+  "8196173": {
+    "file": "tess2018206045859-s0001-0000000008196173-0120-s_lc.fits",
+    "label_2026_11_05": 0,
+    "noise_ppm_2h": 114.06780573960503,
+    "n_valid": 18209,
+    "span_days": 27.7855348801138
+  }
+}

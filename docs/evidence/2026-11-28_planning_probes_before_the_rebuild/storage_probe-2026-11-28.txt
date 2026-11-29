@@ -1,0 +1,30 @@
+probe run UTC: 2026-11-29 00:00 | pyarrow 25.0.1
+curves sampled: 100
+
+=== A. one file per curve: size and read time (mean over the sample) ===
+  npz_now: 452 kB per curve, 0.52 ms to read | size vs now 1.00
+  npz_zlib: 244 kB per curve, 1.87 ms to read | size vs now 0.54
+  parquet_zstd: 374 kB per curve, 0.72 ms to read | size vs now 0.83
+  parquet_zstd_split: 152 kB per curve, 0.51 ms to read | size vs now 0.34
+  compressed size as a share of raw, per column: time 0.70, flux 0.58, flux_err 0.58, sap_flux 0.66, quality 0.01
+
+=== B. many curves per Parquet file (one row per curve, list columns) ===
+  1 curve(s) per row group, byte-stream-split False: 271 kB per curve | one random curve 0.36 ms | whole file in order 0.19 ms per curve
+  1 curve(s) per row group, byte-stream-split True: 152 kB per curve | one random curve 0.32 ms | whole file in order 0.14 ms per curve
+  16 curve(s) per row group, byte-stream-split True: 149 kB per curve | one random curve 3.82 ms | whole file in order 0.33 ms per curve
+
+=== C. what the CPU spends per curve once the file is local ===
+  read npz: 0.65 ms (median 0.61)
+  clean: 0.25 ms (median 0.25)
+  detrend (1-day running median): 1.41 ms (median 1.44)
+  bin to 10 minutes: 0.12 ms (median 0.12)
+  model_input total: 1.84 ms (median 1.85)
+  read + model_input: 2.5 ms per curve on one core -> about 402 curves/s per core
+  model input size: 16.4 kB per curve; all 627,380 manifest curves: 10.3 GB
+
+=== D. tables: the label snapshot as CSV and as Parquet ===
+  CSV: 63.4 MB, 0.68 s to read
+  Parquet (zstd): 4.6 MB, 0.19 s to read, 0.21 s for three columns
+
+=== E. cost of keeping every curve as its own file in one directory ===
+  listing and sizing 29616 files: 0.08 s (13.3 GB); scaled to 627,380 files: about 2 s per eviction check

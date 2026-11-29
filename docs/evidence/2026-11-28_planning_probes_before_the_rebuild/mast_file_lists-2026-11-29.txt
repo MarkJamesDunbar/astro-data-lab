@@ -1,0 +1,15 @@
+run UTC: 2026-11-29 00:01
+== MAST per-sector file lists (tesscurl scripts) ==
+sector 1: http 200, 3130143 bytes, lines naming an _lc.fits file: 15889, fast-lc lines: 0
+curl -C - -L -o tess2018206045859-s0001-0000000278660115-0120-s_lc.fits https://mast.stsci.edu/api/v0.1/Download/file/?uri=mast:TESS/product/tess2018206045859-s0001-0000000278660115-0120-s_lc.fits
+sector 32: http 200, 3938434 bytes, lines naming an _lc.fits file: 19992, fast-lc lines: 0
+curl -C - -L -o tess2020324010417-s0032-0000000149423865-0200-s_lc.fits https://mast.stsci.edu/api/v0.1/Download/file/?uri=mast:TESS/product/tess2020324010417-s0032-0000000149423865-0200-s_lc.fits
+database manifest counts for the same sectors (from orbit probe): sector 1: 15889, sector 32: 19992
+== highest sector with a published list (probing by HTTP status only) ==
+sector 60: http 200
+sector 90: http 200
+sector 100: http 200
+sector 105: http 200
+sector 110: http 404
+sector 115: http 404
+sector 120: http 404

@@ -1,0 +1,10 @@
+run UTC: 2026-11-29 00:13
+== MLflow server ==
+http://127.0.0.1:5000/health -> HTTP 000 (000 = connection refused)
+homelab-mlflow-1 | ghcr.io/mlflow/mlflow:v3.5.0 | Exited (255) 3 weeks ago
+restart policy: no | finished: 2026-11-06T09:43:24.594137941Z | exit code: 255
+mount: /data/mlflow -> /mlflow-data
+
+host booted: 2026-11-06 09:43:12
+MLFLOW_TRACKING_URI in .env: 0 line(s); the code falls back to http://127.0.0.1:5000
+mlflow client installed: 3.17.2

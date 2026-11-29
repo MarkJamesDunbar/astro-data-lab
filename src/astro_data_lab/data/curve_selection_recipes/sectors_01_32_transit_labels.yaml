@@ -1,0 +1,16 @@
+# Does this curve show a catalogued planet-like transit?
+#
+# Positive: a planet candidate (PC), confirmed planet (CP) or known planet (KP) whose
+# transit falls on real readings in this sector, is deep enough for this curve's noise,
+# and is measured at the catalogued times.
+# Negative: a star in no catalogue, drawn from the same sectors as the positives.
+# What this can and cannot catch: docs/DATA.md.
+sectors: [1, 32]
+task: transit
+dispositions: [PC, CP, KP]
+min_transits_seen: 1
+min_predicted_snr: 7.1     # the TESS pipeline's own detection threshold
+min_measured_snr: 3.0
+max_period_days: null      # no limit. One sector sees two transits only up to about 12 days.
+negatives_per_positive: 3
+validation_negatives_per_positive: 10

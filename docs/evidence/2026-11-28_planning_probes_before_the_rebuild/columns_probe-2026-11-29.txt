@@ -1,0 +1,7 @@
+probe run UTC: 2026-11-29 00:29
+curves: 24 | column types in the file: {'TIME': 'float64', 'PDCSAP_FLUX': 'float32', 'PDCSAP_FLUX_ERR': 'float32', 'SAP_FLUX': 'float32', 'QUALITY': 'int32', 'SAP_BKG': 'float32', 'MOM_CENTR1': 'float64', 'MOM_CENTR2': 'float64'}
+  five columns (time, flux, flux_err, sap_flux, quality): 156 kB per curve -> 98 GB for 627,380 curves
+  + background: 199 kB per curve -> 125 GB for 627,380 curves
+  + background + centroid (float64, as in the file): 378 kB per curve -> 237 GB for 627,380 curves
+  + background + centroid stored as float32 (lossy): 243 kB per curve -> 153 GB for 627,380 curves
+  float32 centroid rounding error on the last curve: up to 3.1e-05 pixels; centroid scatter there: 3.9e-03 pixels

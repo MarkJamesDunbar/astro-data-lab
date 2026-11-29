@@ -1,0 +1,24 @@
+# Control: the transit classifier with no pretraining (no start_from, so the encoder
+# starts from random weights). Pretraining has to beat this.
+#
+#   lab run train_transit_classifier_from_scratch_on_detrended_flux
+curve_selection: sectors_01_32_transit_labels
+input_representation: flux_detrended_10min_bins
+architecture: transformer_256_wide_12_deep_with_160_minute_patches
+
+finetuning_head:
+  name: attention_pooling_classifier
+  freeze_encoder: false
+
+training:
+  epochs: 4
+  batch_size: 64
+  workers: 10
+  learning_rate: 1.0e-4
+  weight_decay: 0.05
+  warmup_steps: 200
+  seed: 0
+
+evaluation:
+  false_positive_rates: [0.01, 0.05]
+  bootstrap_resamples: 1000

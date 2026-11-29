@@ -1,0 +1,13 @@
+# Built to make transits stand out: slow stellar variability is removed and the result
+# is in units of the curve's own noise.
+# Output: 4096 bins of 10 minutes (28.4 days, longer than any sector), NaN where there is no data.
+#
+# Limit: what a self-supervised model could learn about the star itself is mostly removed.
+# Use flux_with_stellar_variability_10min_bins to keep it. See docs/DATA.md.
+readings: {flux: pdcsap, drop_flagged: true}
+steps:
+  - relative_to_median
+  - subtract_running_median: {window_days: 1.0, gap_days: 0.5, clip_upward_sigma: 3.0}
+  - average_into_bins: {minutes: 10, bins: 4096}
+  - divide_by_scatter
+  - clip: {lowest: -30, highest: 5}

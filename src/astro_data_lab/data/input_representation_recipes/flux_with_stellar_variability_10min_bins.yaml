@@ -1,0 +1,11 @@
+# Keeps stellar variability (rotation, pulsation, flares): nothing is detrended. The curve
+# is only normalised, binned and put in units of its own scatter.
+# Output: 4096 bins of 10 minutes (28.4 days), NaN where there is no data.
+#
+# Limit: on a strongly variable star a transit is small next to the variability.
+readings: {flux: pdcsap, drop_flagged: true}
+steps:
+  - relative_to_median
+  - average_into_bins: {minutes: 10, bins: 4096}
+  - divide_by_scatter
+  - clip: {lowest: -10, highest: 10}

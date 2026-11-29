@@ -1,0 +1,26 @@
+# Finetuning stage: a transit classifier that starts from the pretrained encoder.
+#
+#   lab run finetune_transit_classifier_from_pretrained_encoder
+start_from: pretrain_masked_autoencoder_on_flux_with_stellar_variability   # the finished run whose encoder is loaded
+curve_selection: sectors_01_32_transit_labels
+input_representation: flux_with_stellar_variability_10min_bins
+architecture: transformer_256_wide_12_deep_with_160_minute_patches
+
+finetuning_head:
+  name: attention_pooling_classifier
+  freeze_encoder: false
+
+training:
+  epochs: 4
+  batch_size: 64
+  workers: 10
+  learning_rate: 5.0e-5    # lower than from scratch, so the pretrained weights are not wiped out
+  weight_decay: 0.05
+  warmup_steps: 200
+  seed: 0
+
+# Scored by ranking: AUC, average precision, and the share of positives found when
+# 1% and 5% of negatives are let through. Each with a 95% interval.
+evaluation:
+  false_positive_rates: [0.01, 0.05]
+  bootstrap_resamples: 1000

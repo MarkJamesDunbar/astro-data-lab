@@ -1,0 +1,128 @@
+probe run UTC: 2026-11-28 23:14
+
+=== A. label snapshot ===
+path: /data/astro-data-lab/labels/verified.csv
+bytes: 63430131 | mtime UTC: 2026-11-05 23:27
+sha256: 53312ae3124c2d7aed7a0acb1eda77a32764841eef1b4bb538900bee412f49af
+columns: data_uri, tic_id, sector, size_bytes, split, toi, disposition, n_transits_in_window, n_transits_observed, snr, measured_depth_ppm, measured_snr, depth_ppm, duration_hours, period_days, noise_ppm_2h, error, label
+curves by label: {'0': 529937, '-1': 15647, '1': 1818}
+stars by label: {'0': 244581, '-1': 6020, '1': 904}
+distinct stars: 251324
+stars with both a label-1 curve and a label -1 curve: 181
+label by split: {'validation': {'0': 52691, '-1': 1627, '1': 146}, 'train': {'0': 424856, '-1': 12352, '1': 1512}, 'test': {'0': 52390, '1': 160, '-1': 1668}}
+dispositions by label: {'1': {'KP': 351, 'CP': 818, 'PC': 649}, '-1': {'PC': 2173, 'CP': 710, 'APC': 4, 'FA': 21, 'KP': 41, 'FP': 9}}
+{'label -1 with no TOI/disposition recorded': 12689}
+
+=== B. catalogue tables (read-only) ===
+manifest: curves, stars, first sector, last sector:
+    627380 | 277458 | 1 | 32
+manifest curves in sectors 27+ (outside the sectors 1-26 eclipsing-binary catalogue): curves, stars:
+    119969 | 73933
+all TOIs: disposition, signals, stars:
+    PC | 4828 | 4692
+    FP | 1322 | 1319
+    CP | 822 | 701
+    KP | 609 | 592
+    APC | 494 | 493
+    FA | 98 | 97
+    (none) | 2 | 2
+TOIs on manifest stars: disposition, signals, stars:
+    PC | 882 | 793
+    CP | 550 | 444
+    FP | 344 | 341
+    KP | 283 | 272
+    APC | 157 | 156
+    FA | 66 | 65
+manifest stars by number of PC/CP/KP TOIs: n_signals, stars:
+    1 | 1294
+    2 | 136
+    3 | 34
+    4 | 8
+    5 | 3
+PC/CP/KP TOIs on manifest stars with no period (single transit):
+    58
+eclipsing binaries: signals, stars, stars in manifest:
+    4584 | 4578 | 4571
+eclipsing-binary stars that also carry a TOI: disposition, stars:
+    FP | 83
+    KP | 65
+    APC | 54
+    CP | 38
+    PC | 29
+confirmed planets on manifest stars: planets, stars, stars with no TOI:
+    1944 | 1387 | 638
+last completed catalogue sync: catalogue, finished:
+    confirmed_planets | 2026-11-22 03:00:36.115744+00
+    eclipsing_binaries | 2026-11-22 03:00:40.144808+00
+    tess_candidates | 2026-11-22 03:00:38.506508+00
+TOI disposition changes logged since the label snapshot (2026-11-05 23:27 UTC):
+    6
+
+=== C. three cached curves to follow (first cached row of each label, file order) ===
+
+label 1: TIC 25155310 sector 1 | TOI 114.01 KP | file tess2018206045859-s0001-0000000025155310-0120-s_lc.fits
+  cadences 20076 | finite PDCSAP 18278 | flagged 1798 | flagged but finite PDCSAP (dropped by quality == 0) 0 | finite SAP 19189
+  quality values (value: cadences): {128: 910, 8: 816, 164: 30, 160: 22, 32: 18, 16: 1}
+  summary: {'t_start': 1325.297, 't_end': 1353.177, 'span_days': 27.881, 'n_cadences': 20076, 'n_valid': 18278, 'valid_fraction': 0.91, 'max_gap_days': 1.135, 'n_gaps_over_2h': 3, 'scatter_ppm_2min': np.float64(1303.155), 'variability_ppm': 225.863, 'noise_ppm_1h': 308.792, 'noise_ppm_2h': 256.005, 'noise_ppm_3h': 213.979, 'noise_ppm_4h': 194.366, 'noise_ppm_6h': 219.6}
+  catalogue + check: {'period_days': '3.2887898', 'duration_hours': '3.4367717', 'depth_ppm': '7005.7247902', 'n_transits_in_window': '8.0', 'n_transits_observed': '8.0', 'snr': '99.11568830541952', 'measured_depth_ppm': '6513.971237958009', 'measured_snr': '119.51826110243653', 'noise_ppm_2h': '256.0045648132655'}
+  deepest 30-minute bin: BTJD 1343.974, -7451 ppm
+  30-minute bins around it (BTJD: ppm):
+    1343.870:      599
+    1343.890:     -682
+    1343.911:    -4798
+    1343.932:    -7036
+    1343.953:    -6189
+    1343.974:    -7451
+    1343.995:    -7037
+    1344.015:    -6283
+    1344.036:    -1400
+    1344.057:      261
+    1344.078:      346
+  same phase every 3.2888 d (anchored on the deepest bin; BTJD: ppm in that bin):
+    1327.530:    -6687
+    1330.819:    -6626
+    1334.107:    -6979
+    1337.396:    -7110
+    1340.685:    -7212
+    1343.974:    -7451
+    1347.262:    -6317
+    1350.551:    -6180
+
+label -1: TIC 30037565 sector 1 | TOI 1209.01 PC | file tess2018206045859-s0001-0000000030037565-0120-s_lc.fits
+  cadences 20076 | finite PDCSAP 18278 | flagged 1798 | flagged but finite PDCSAP (dropped by quality == 0) 0 | finite SAP 19189
+  quality values (value: cadences): {128: 910, 8: 816, 164: 30, 160: 22, 32: 18, 16: 1}
+  summary: {'t_start': 1325.296, 't_end': 1353.177, 'span_days': 27.881, 'n_cadences': 20076, 'n_valid': 18278, 'valid_fraction': 0.91, 'max_gap_days': 1.135, 'n_gaps_over_2h': 3, 'scatter_ppm_2min': np.float64(812.651), 'variability_ppm': 68.771, 'noise_ppm_1h': 168.713, 'noise_ppm_2h': 118.595, 'noise_ppm_3h': 107.321, 'noise_ppm_4h': 78.258, 'noise_ppm_6h': 82.324}
+  catalogue + check: {'period_days': '40.7199388', 'duration_hours': '4.2436925', 'depth_ppm': '355.619391', 'n_transits_in_window': '1.0', 'n_transits_observed': '1.0', 'snr': '4.68058383589217', 'measured_depth_ppm': '244.85126414806868', 'measured_snr': '2.9860151283133582', 'noise_ppm_2h': '118.59549477272378'}
+  deepest 30-minute bin: BTJD 1348.473, -1072 ppm
+  30-minute bins around it (BTJD: ppm):
+    1348.369:      312
+    1348.390:     -282
+    1348.411:      -30
+    1348.432:      618
+    1348.453:      nan
+    1348.473:    -1072
+    1348.494:       93
+    1348.515:     -234
+    1348.536:     -534
+    1348.557:      123
+    1348.578:     -355
+  same phase every 40.7199 d (anchored on the deepest bin; BTJD: ppm in that bin):
+    1348.473:    -1072
+
+label 0: TIC 8196173 sector 1 | TOI - - | file tess2018206045859-s0001-0000000008196173-0120-s_lc.fits
+  cadences 20076 | finite PDCSAP 18210 | flagged 1867 | flagged but finite PDCSAP (dropped by quality == 0) 1 | finite SAP 19188
+  quality values (value: cadences): {128: 910, 8: 816, 32768: 67, 164: 30, 160: 22, 32: 18}
+  summary: {'t_start': 1325.301, 't_end': 1353.087, 'span_days': 27.786, 'n_cadences': 20076, 'n_valid': 18209, 'valid_fraction': 0.907, 'max_gap_days': 1.135, 'n_gaps_over_2h': 3, 'scatter_ppm_2min': np.float64(630.027), 'variability_ppm': 405.109, 'noise_ppm_1h': 141.912, 'noise_ppm_2h': 114.068, 'noise_ppm_3h': 90.129, 'noise_ppm_4h': 77.138, 'noise_ppm_6h': 64.869}
+  deepest 30-minute bin: BTJD 1348.312, -1224 ppm
+  30-minute bins around it (BTJD: ppm):
+    1348.207:     -232
+    1348.228:     -145
+    1348.249:      154
+    1348.270:     -386
+    1348.291:      nan
+    1348.312:    -1224
+    1348.332:     -139
+    1348.353:     -229
+    1348.374:     -173
+    1348.395:     -121
+    1348.416:     -158

@@ -1,0 +1,12 @@
+run UTC: 2026-11-29 00:04
+== where /data lives ==
+/dev/sda1 ext4 879.1G 816.6G
+sda1  0 part 894.3G                       
+└─sda 0 disk 894.3G KINGSTON SA400S37960G sata
+(ROTA 0 = solid state, 1 = spinning disk)
+== inodes on that volume ==
+inodes total 58720032, used 37810, free 58682222
+== CPU / RAM / GPU ==
+cores: 12
+RAM GiB total 15, available 11
+NVIDIA GeForce RTX 2060, 6144 MiB

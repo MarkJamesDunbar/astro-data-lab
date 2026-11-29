@@ -1,0 +1,11 @@
+probe run UTC: 2026-11-29 00:01
+
+=== A. download rate from the public S3 bucket, by number of simultaneous downloads ===
+  8 at once: 64 files, 123 MB in 4.6 s -> 26.7 MB/s, 13.9 curves/s | per file median 0.45 s | 1.93 MB per file
+  32 at once: 64 files, 123 MB in 6.0 s -> 20.6 MB/s, 10.7 curves/s | per file median 2.21 s | 1.93 MB per file
+  64 at once: 64 files, 123 MB in 9.7 s -> 12.8 MB/s, 6.6 curves/s | per file median 3.54 s | 1.93 MB per file
+
+=== B. CPU cost after the bytes arrive (one core, mean over 20 files) ===
+  read five columns from FITS: 5.7 ms | write compressed Parquet: 1.3 ms | result 157 kB
+  one core converts about 143 curves/s
+  columns in the FITS table: TIME, TIMECORR, CADENCENO, SAP_FLUX, SAP_FLUX_ERR, SAP_BKG, SAP_BKG_ERR, PDCSAP_FLUX, PDCSAP_FLUX_ERR, QUALITY, PSF_CENTR1, PSF_CENTR1_ERR, PSF_CENTR2, PSF_CENTR2_ERR, MOM_CENTR1, MOM_CENTR1_ERR, MOM_CENTR2, MOM_CENTR2_ERR, POS_CORR1, POS_CORR2
