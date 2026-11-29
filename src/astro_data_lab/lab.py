@@ -1,4 +1,4 @@
-"""Run lab housekeeping: python -m astro_data_lab.lab sync, cache, or status."""
+"""Run lab housekeeping: python -m astro_data_lab.lab sync, labels, cache, or status."""
 from __future__ import annotations
 
 import argparse
@@ -64,6 +64,8 @@ def main(argv: list[str] | None = None) -> None:
     sync.add_argument("--max-sectors", type=int, default=2, help="new sectors to index (default 2)")
     sync.add_argument("--refresh-one", action="store_true",
                       help="also refresh the oldest previously indexed sector")
+    labels = commands.add_parser("labels", help="check which curves really show a transit and write the labels CSV")
+    labels.add_argument("--workers", type=int, default=12)
     commands.add_parser("cache", help="show how many light curves are cached")
     commands.add_parser("status", help="check weekly timers and last sync results (no sync started)")
     args = parser.parse_args(argv)
@@ -77,6 +79,10 @@ def main(argv: list[str] | None = None) -> None:
 
         run_sync(catalogues=args.only != "manifest", manifest=args.only != "catalogues",
                  max_sectors=args.max_sectors, refresh_one=args.refresh_one)
+    elif args.command == "labels":
+        from astro_data_lab.labels import write_labels
+
+        write_labels(workers=args.workers)
     elif args.command == "cache":
         from astro_data_lab.lightcurves import cache_info
 

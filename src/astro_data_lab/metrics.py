@@ -78,3 +78,46 @@ def report(y_true: Sequence[int], y_pred: Sequence[int], class_names: Sequence[s
         support=tuple(int(s) for s in support),
         confusion=confusion,
     )
+
+
+def roc_auc(y_true: Sequence[int], score: Sequence[float]) -> float:
+    """Area under the ROC curve: the probability that a random positive scores above a
+    random negative. 0.5 = useless, 1.0 = perfect ranking. Independent of any threshold."""
+    y, s = _binary(y_true, score)
+    pos, neg = s[y == 1], s[y == 0]
+    # Mann-Whitney U with ties counted as half
+    order = np.argsort(np.r_[pos, neg], kind="mergesort")
+    ranks = np.empty(len(order)); ranks[order] = np.arange(1, len(order) + 1)
+    combined = np.r_[pos, neg]
+    for value in np.unique(combined):
+        tie = combined == value
+        if tie.sum() > 1:
+            ranks[tie] = ranks[tie].mean()
+    return float((ranks[:len(pos)].sum() - len(pos) * (len(pos) + 1) / 2) / (len(pos) * len(neg)))
+
+
+def average_precision(y_true: Sequence[int], score: Sequence[float]) -> float:
+    """Area under the precision-recall curve. Unlike AUC it is sensitive to the class
+    mix: with 1 positive per 10 negatives, a random scorer gets ~0.09."""
+    y, s = _binary(y_true, score)
+    order = np.argsort(-s, kind="mergesort")
+    hits = np.cumsum(y[order])
+    precision = hits / np.arange(1, len(y) + 1)
+    return float((precision * y[order]).sum() / y.sum())
+
+
+def recall_at_fpr(y_true: Sequence[int], score: Sequence[float], fpr: float = 0.01) -> float:
+    """Share of positives found when the threshold lets through `fpr` of the negatives.
+    'Recall at 1% false positives' is what matters for a search over many stars."""
+    y, s = _binary(y_true, score)
+    threshold = np.quantile(s[y == 0], 1 - fpr)
+    return float((s[y == 1] > threshold).mean())
+
+
+def _binary(y_true, score) -> tuple[np.ndarray, np.ndarray]:
+    y, s = np.asarray(y_true, dtype=int), np.asarray(score, dtype=float)
+    if y.shape != s.shape or y.ndim != 1 or not set(np.unique(y)) <= {0, 1}:
+        raise ValueError("need 1-D binary labels and scores of the same length")
+    if y.sum() == 0 or y.sum() == len(y):
+        raise ValueError("need at least one positive and one negative")
+    return y, s

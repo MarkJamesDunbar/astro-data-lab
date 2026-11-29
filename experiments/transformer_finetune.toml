@@ -1,0 +1,12 @@
+# Same as transformer_supervised.toml but starting from the pretrained encoder.
+objective = "classify"
+negatives_per_positive = 3
+width = 256
+depth = 12
+pretrained = "/data/astro-data-lab/runs/pretrain/best.pt"
+epochs = 4
+batch_size = 64
+workers = 12
+learning_rate = 5e-5
+weight_decay = 0.05
+warmup_steps = 200

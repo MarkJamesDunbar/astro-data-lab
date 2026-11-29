@@ -30,6 +30,21 @@ CREATE TABLE IF NOT EXISTS tess_objects_of_interest (
 );
 CREATE INDEX IF NOT EXISTS idx_toi_tic ON tess_objects_of_interest(tic_id);
 
+-- Eclipsing binaries found in TESS 2-minute data (Prsa et al. 2022, sectors 1-26).
+-- Used to keep known binaries out of the "no planet" class.
+CREATE TABLE IF NOT EXISTS tess_eclipsing_binaries (
+    eb_id TEXT PRIMARY KEY,              -- "<tic_id>.<signal_id>"
+    tic_id BIGINT REFERENCES tic_objects(tic_id),
+    epoch_bjd DOUBLE PRECISION,
+    period_days DOUBLE PRECISION,
+    morphology DOUBLE PRECISION,         -- 0 = detached ... 1 = contact / ellipsoidal
+    primary_depth DOUBLE PRECISION,      -- fraction of flux, polyfit estimate
+    sectors TEXT,
+    first_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_eb_tic ON tess_eclipsing_binaries(tic_id);
+
 -- Audit trail of what changed between catalogue downloads.
 CREATE TABLE IF NOT EXISTS catalogue_sync_runs (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

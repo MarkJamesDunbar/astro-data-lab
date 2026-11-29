@@ -20,3 +20,5 @@ Thumbs.db
 
 # Local editor/backup files
 *.bak*
+
+.ruff_cache

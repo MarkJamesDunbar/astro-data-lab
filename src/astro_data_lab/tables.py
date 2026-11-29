@@ -3,6 +3,7 @@
     load_curves()             ->  one row per light-curve file
     load_tois()               ->  one row per TESS Object of Interest
     load_confirmed_planets()  ->  one row per confirmed planet
+    load_eclipsing_binaries() ->  one row per eclipsing-binary signal (TESS-EBs catalogue)
     split_of(tic_id)          ->  "train" | "validation" | "test"
 
 Nothing here downloads light curves. You build your labels from these tables
@@ -80,3 +81,14 @@ def load_confirmed_planets() -> pd.DataFrame:
     """
     return _query("SELECT planet_name, tic_id, hostname, system_planet_count FROM confirmed_planets "
                   "WHERE tic_id IS NOT NULL ORDER BY planet_name")
+
+
+def load_eclipsing_binaries() -> pd.DataFrame:
+    """Eclipsing binaries found in TESS 2-minute data, sectors 1-26 (Prsa et al. 2022).
+
+    Columns: eb_id, tic_id, epoch_bjd, period_days, morphology (0 detached .. 1 contact),
+    primary_depth (fraction), sectors. These stars show eclipses, so they must not be
+    treated as "nothing there" negatives. Later sectors and faint binaries are missing.
+    """
+    return _query("SELECT eb_id, tic_id, epoch_bjd, period_days, morphology, primary_depth, sectors "
+                  "FROM tess_eclipsing_binaries WHERE tic_id IS NOT NULL ORDER BY eb_id")

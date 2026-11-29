@@ -22,6 +22,9 @@ from astro_data_lab.database import connect as connect_database
 
 
 TAP_URL = "https://exoplanetarchive.ipac.caltech.edu/TAP/sync"
+# Prsa et al. 2022 (ApJS 258, 16): eclipsing binaries found in TESS 2-minute data, sectors 1-26.
+TESS_EB_URL = ("https://archive.stsci.edu/hlsps/tess-ebs/"
+               "hlsp_tess-ebs_tess_lcf-ffi_s0001-s0026_tess_v1.0_cat.csv")
 CATALOGUES = {
     "confirmed_planets": {
         "query": "SELECT pl_name, hostname, tic_id, sy_pnum FROM pscomppars",
@@ -30,6 +33,10 @@ CATALOGUES = {
     "tess_candidates": {
         "query": "SELECT toi, tid, tfopwg_disp, pl_tranmid, pl_orbper, pl_trandurh, pl_trandep FROM toi",
         "columns": {"toi", "tid", "tfopwg_disp", "pl_tranmid", "pl_orbper", "pl_trandurh", "pl_trandep"},
+    },
+    "eclipsing_binaries": {
+        "url": TESS_EB_URL,
+        "columns": {"tess_id", "signal_id", "bjd0", "period", "morph_coeff", "prim_depth_pf", "sectors"},
     },
 }
 
@@ -58,22 +65,25 @@ def optional_float(value: Any) -> float | None:
 
 
 def fetch_catalogue(name: str) -> tuple[pd.DataFrame, bytes]:
-    """Fetch and validate one complete NASA catalogue."""
+    """Fetch and validate one complete catalogue (NASA TAP query, or a plain CSV URL)."""
     definition = CATALOGUES[name]
-    response = requests.get(
-        TAP_URL,
-        params={"query": definition["query"], "format": "csv"},
-        timeout=(15, 180),
-    )
+    if "url" in definition:
+        response = requests.get(definition["url"], timeout=(15, 180))
+    else:
+        response = requests.get(
+            TAP_URL,
+            params={"query": definition["query"], "format": "csv"},
+            timeout=(15, 180),
+        )
     response.raise_for_status()
     content = response.content
     data = pd.read_csv(BytesIO(content), dtype=str, keep_default_na=False)
 
     missing = definition["columns"] - set(data.columns)
     if missing:
-        raise ValueError(f"{name}: NASA response missing columns {sorted(missing)}")
+        raise ValueError(f"{name}: response missing columns {sorted(missing)}")
     if data.empty:
-        raise ValueError(f"{name}: NASA returned zero records; refusing to sync")
+        raise ValueError(f"{name}: source returned zero records; refusing to sync")
 
     return data, content
 
@@ -125,6 +135,25 @@ def prepare_records(name: str, data: pd.DataFrame) -> dict[str, dict]:
             if key in records:
                 raise ValueError(f"Duplicate TOI identifier: {key}")
             records[key] = record
+
+    elif name == "eclipsing_binaries":
+        for row in data.itertuples(index=False):
+            tic = normalise_tic(row.tess_id)
+            signal = optional_text(row.signal_id)
+            if tic is None or not signal:
+                raise ValueError("Eclipsing-binary record has no TIC or signal identifier")
+            key = f"{tic}.{signal}"
+            record = {
+                "tic_id": tic,
+                "epoch_bjd": optional_float(row.bjd0),
+                "period_days": optional_float(row.period),
+                "morphology": optional_float(row.morph_coeff),
+                "primary_depth": optional_float(row.prim_depth_pf),
+                "sectors": optional_text(row.sectors),
+            }
+            if key in records:
+                raise ValueError(f"Duplicate eclipsing-binary identifier: {key}")
+            records[key] = record
     else:
         raise ValueError(f"Unknown catalogue: {name}")
 
@@ -145,6 +174,15 @@ def existing_records(cursor: psycopg.Cursor, name: str) -> dict[str, dict]:
                 "system_planet_count": count,
             }
             for key, tic_id, hostname, count in cursor.fetchall()
+        }
+
+    if name == "eclipsing_binaries":
+        cursor.execute("SELECT eb_id, tic_id, epoch_bjd, period_days, morphology, primary_depth, sectors "
+                       "FROM tess_eclipsing_binaries")
+        return {
+            key: {"tic_id": tic_id, "epoch_bjd": epoch, "period_days": period, "morphology": morphology,
+                  "primary_depth": depth, "sectors": sectors}
+            for key, tic_id, epoch, period, morphology, depth, sectors in cursor.fetchall()
         }
 
     cursor.execute("SELECT toi_id, tic_id, disposition, transit_epoch_bjd, period_days, "
@@ -213,6 +251,24 @@ def import_records(name: str, records: dict[str, dict]) -> tuple[int, int]:
                         (key, rec["tic_id"], rec["hostname"], rec["system_planet_count"])
                         for key, rec in records.items()
                     ],
+                )
+            elif name == "eclipsing_binaries":
+                cursor.executemany(
+                    """
+                    INSERT INTO tess_eclipsing_binaries (eb_id, tic_id, epoch_bjd, period_days,
+                        morphology, primary_depth, sectors)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s)
+                    ON CONFLICT (eb_id) DO UPDATE SET
+                        tic_id = EXCLUDED.tic_id,
+                        epoch_bjd = EXCLUDED.epoch_bjd,
+                        period_days = EXCLUDED.period_days,
+                        morphology = EXCLUDED.morphology,
+                        primary_depth = EXCLUDED.primary_depth,
+                        sectors = EXCLUDED.sectors,
+                        last_seen_at = NOW()
+                    """,
+                    [(key, rec["tic_id"], rec["epoch_bjd"], rec["period_days"], rec["morphology"],
+                      rec["primary_depth"], rec["sectors"]) for key, rec in records.items()],
                 )
             else:
                 cursor.executemany(

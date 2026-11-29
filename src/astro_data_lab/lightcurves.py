@@ -7,13 +7,13 @@ filtered (NaNs and flagged readings included). Cleaning is to be trialled in a
 `transform` (step 5), so we can tweak what is done.
 
 Downloads are cached on disk under ASTRO_DATA_DIR/lightcurves, ~0.5 MB per curve.
-When the cache grows past LIGHTCURVE_CACHE_GIB (default 50), the least recently
-used curves are deleted automatically, so it never fills the disk. Nothing ever
-needs cleaning up manually: anything deleted is simply downloaded again if needed.
+When the cache grows past LIGHTCURVE_CACHE_GIB (default 400), periodic checks evict
+old curves. The limit is approximate between checks and concurrent downloads.
 """
 from __future__ import annotations
 
 import hashlib
+import fcntl
 import os
 import re
 import shutil
@@ -32,6 +32,17 @@ S3_URL = "https://stpubdata.s3.us-east-1.amazonaws.com/tess/public/tid/s{sector}
 _S3_NAME = re.compile(r"tess\d+-s(\d{4})-(\d{16})-\d+-s_lc\.fits")
 _session: requests.Session | None = None
 _saved_since_check = 0
+_session_pid: int | None = None
+_counters = {"received_bytes": 0, "downloads": 0, "cache_hits": 0, "evicted_files": 0}
+
+
+def io_counters() -> dict[str, int]:
+    """Cumulative counters for this process; received bytes include retry payloads.
+
+    With workers, collect differences inside each Dataset item, not in the parent.
+    Bytes count response-body chunks, not HTTP/TCP overhead.
+    """
+    return _counters.copy()
 
 
 class LightCurveUnavailable(Exception):
@@ -63,6 +74,8 @@ def read_lightcurve(data_uri: str) -> LightCurve:
     Raises LightCurveUnavailable if it cannot be downloaded (after retries) or read.
     """
     path = cache_dir() / f"{hashlib.sha256(data_uri.encode()).hexdigest()[:24]}.npz"
+    if path.exists():
+        _counters["cache_hits"] += 1
     for _ in range(2):  # a second try covers a cached file deleted by another process mid-read
         if not path.exists():
             _download(data_uri, path)
@@ -80,11 +93,21 @@ def read_lightcurve(data_uri: str) -> LightCurve:
     raise LightCurveUnavailable(f"{data_uri}: removed from the cache while reading")
 
 
+def is_cached(data_uri: str) -> bool:
+    """True if this curve is already on disk (reading it will not download anything)."""
+    return (cache_dir() / f"{hashlib.sha256(data_uri.encode()).hexdigest()[:24]}.npz").exists()
+
+
 def cache_info() -> dict:
     """How many curves are cached and how much space they use."""
-    files = list(cache_dir().glob("*.npz"))
-    return {"directory": str(cache_dir()), "curves": len(files),
-            "size_gib": sum(f.stat().st_size for f in files) / GIB, "limit_gib": _cache_limit() / GIB}
+    sizes = []
+    for path in cache_dir().glob("*.npz"):
+        try:
+            sizes.append(path.stat().st_size)
+        except FileNotFoundError:
+            continue  # another worker evicted it while the directory was listed
+    return {"directory": str(cache_dir()), "curves": len(sizes),
+            "size_gib": sum(sizes) / GIB, "limit_gib": _cache_limit() / GIB}
 
 
 def download_urls(data_uri: str) -> list[tuple[str, dict]]:
@@ -99,18 +122,21 @@ def download_urls(data_uri: str) -> list[tuple[str, dict]]:
 
 
 def _cache_limit() -> int:
-    return int(float(os.getenv("LIGHTCURVE_CACHE_GIB", "50")) * GIB)
+    return int(float(os.getenv("LIGHTCURVE_CACHE_GIB", "400")) * GIB)
 
 
 def _download(data_uri: str, path: Path) -> None:
     """Fetch the FITS file, keep only the arrays we need, and save them to `path`."""
-    global _session, _saved_since_check
+    global _session, _session_pid, _saved_since_check
     path.parent.mkdir(parents=True, exist_ok=True)
     floor = float(os.getenv("FREE_SPACE_FLOOR_GIB", "330")) * GIB
     if shutil.disk_usage(path.parent).free < floor:
         raise LightCurveUnavailable(f"disk is below FREE_SPACE_FLOOR_GIB; not downloading {data_uri}")
-    if _session is None:
+    if _session is None or _session_pid != os.getpid():
+        if _session is not None:
+            _session.close()
         _session = requests.Session()  # one per process (DataLoader workers each get their own)
+        _session_pid = os.getpid()
     raw = path.with_name(f"{path.stem}.{os.getpid()}.fits")
     sources = download_urls(data_uri)
     try:
@@ -121,6 +147,7 @@ def _download(data_uri: str, path: Path) -> None:
                     response.raise_for_status()
                     with raw.open("wb") as stream:
                         for chunk in response.iter_content(1024 * 1024):
+                            _counters["received_bytes"] += len(chunk)
                             stream.write(chunk)
                 arrays = _read_fits(raw)
                 break
@@ -132,6 +159,7 @@ def _download(data_uri: str, path: Path) -> None:
         with partial.open("wb") as stream:
             np.savez(stream, **arrays)
         partial.replace(path)  # atomic: other processes never see a half-written file
+        _counters["downloads"] += 1
     finally:
         raw.unlink(missing_ok=True)
         path.with_name(f"{path.stem}.{os.getpid()}.part").unlink(missing_ok=True)
@@ -157,6 +185,12 @@ def _read_fits(path: Path) -> dict[str, np.ndarray]:
 
 def _evict_least_recently_used() -> None:
     """If the cache is over its limit, delete the least recently used curves down to 90% of it."""
+    with (cache_dir() / ".eviction.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        _evict_locked()
+
+
+def _evict_locked() -> None:
     limit = _cache_limit()
     entries = []
     for entry in os.scandir(cache_dir()):
@@ -172,5 +206,9 @@ def _evict_least_recently_used() -> None:
     for _, size, file in sorted(entries):
         if total <= 0.9 * limit:
             break
-        Path(file).unlink(missing_ok=True)
+        try:
+            Path(file).unlink()
+        except FileNotFoundError:
+            continue
+        _counters["evicted_files"] += 1
         total -= size
